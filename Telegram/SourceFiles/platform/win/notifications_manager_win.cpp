@@ -120,6 +120,7 @@ bool init() {
 		LOG(("App Error: Shortcut validation failed."));
 		return false;
 	}
+	AppUserModelId::UpdateYumigramShortcutIcons();
 
 	PWSTR appUserModelId = {};
 	if (!SUCCEEDED(GetCurrentProcessExplicitAppUserModelID(&appUserModelId))) {

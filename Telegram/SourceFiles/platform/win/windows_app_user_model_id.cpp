@@ -12,6 +12,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/platform/win/base_windows_winrt.h"
 #include "core/launcher.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QSaveFile>
+#include <QtCore/QStandardPaths>
+
 #include <propvarutil.h>
 #include <propkey.h>
 
@@ -205,6 +209,52 @@ QString systemShortcutPath() {
 		return path + u"/Microsoft/Windows/Start Menu/Programs/"_q;
 	}
 	return QString();
+}
+
+void UpdateYumigramShortcutIcons() {
+	const auto myId = MyExecutablePathId();
+	if (!myId) {
+		return;
+	}
+	const auto sakura = QFile::exists(cWorkingDir() + u"tdata/yumigram_sakura_icon"_q);
+	const auto iconName = sakura ? u"yumigram_sakura.ico"_q : u"yumigram_cat.ico"_q;
+	auto source = QFile(u":/gui/art/"_q + iconName);
+	const auto iconPath = cWorkingDir() + u"tdata/"_q + iconName;
+	auto target = QSaveFile(iconPath);
+	if (!source.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly)) {
+		return;
+	}
+	const auto iconData = source.readAll();
+	if (target.write(iconData) != iconData.size() || !target.commit()) {
+		return;
+	}
+	const auto nativeIcon = QDir::toNativeSeparators(iconPath).toStdWString();
+	const auto programs = systemShortcutPath();
+	const auto folders = QStringList{
+		programs,
+		programs + u"Yumigram/"_q,
+		PinnedIconsPath(),
+		QStandardPaths::writableLocation(QStandardPaths::DesktopLocation),
+	};
+	for (const auto &folder : folders) {
+		if (folder.isEmpty()) continue;
+		const auto links = QDir(folder).entryInfoList({ u"*.lnk"_q }, QDir::Files);
+		for (const auto &link : links) {
+			const auto native = QDir::toNativeSeparators(link.absoluteFilePath()).toStdWString();
+			const auto shellLink = base::WinRT::TryCreateInstance<IShellLink>(CLSID_ShellLink);
+			if (!shellLink) continue;
+			const auto persist = shellLink.try_as<IPersistFile>();
+			if (!persist || !SUCCEEDED(persist->Load(native.c_str(), STGM_READWRITE))) continue;
+			WCHAR targetPath[kMaxFileLen] = {};
+			if (!SUCCEEDED(shellLink->GetPath(targetPath, kMaxFileLen, nullptr, 0))
+					|| GetUniqueFileId(targetPath) != myId) continue;
+			if (!SUCCEEDED(shellLink->SetIconLocation(nativeIcon.c_str(), 0))) continue;
+			if (!SUCCEEDED(persist->Save(native.c_str(), TRUE))) continue;
+			if (Dlls::SHChangeNotify) {
+				Dlls::SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, native.c_str(), nullptr);
+			}
+		}
+	}
 }
 
 void CleanupShortcut() {

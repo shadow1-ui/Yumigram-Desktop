@@ -70,6 +70,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
+#ifdef Q_OS_WIN
+#include "platform/win/windows_app_user_model_id.h"
+#endif // Q_OS_WIN
+
 #ifdef Q_OS_MACOS
 #include "base/platform/mac/base_confirm_quit.h"
 #include "platform/mac/window_title_settings_mac.h"
@@ -670,7 +674,7 @@ void BuildSystemIntegrationSection(SectionBuilder &builder) {
 	const auto sakuraPath = cWorkingDir() + u"tdata/yumigram_sakura_icon"_q;
 	const auto sakuraIcon = builder.addCheckbox({
 		.id = u"advanced/yumigram_sakura_icon"_q,
-		.title = rpl::single(u"Значок окна и трея: сакура (после перезапуска)"_q),
+		.title = rpl::single(u"Значок: сакура вместо котика (окно и трей — после перезапуска)"_q),
 		.checked = QFile::exists(sakuraPath),
 		.keywords = { u"icon"_q, u"sakura"_q, u"иконка"_q },
 	});
@@ -682,6 +686,8 @@ void BuildSystemIntegrationSection(SectionBuilder &builder) {
 				: (!file.exists() || file.remove());
 			if (!success) {
 				sakuraIcon->setChecked(QFile::exists(sakuraPath));
+			} else {
+				Platform::AppUserModelId::UpdateYumigramShortcutIcons();
 			}
 		}, sakuraIcon->lifetime());
 	}

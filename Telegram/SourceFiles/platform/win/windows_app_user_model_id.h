@@ -14,6 +14,7 @@ namespace AppUserModelId {
 
 void CleanupShortcut();
 void CheckPinned();
+void UpdateYumigramShortcutIcons();
 
 [[nodiscard]] const std::wstring &Id();
 bool ValidateShortcut();
