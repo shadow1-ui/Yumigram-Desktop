@@ -16,12 +16,13 @@ jobs:
       COMPILE_ONLY: ${{ inputs.compile_only }}
       TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      ARTIFACT_PASSWORD: ${{ secrets.YUMIGRAM_ARTIFACT_PASSWORD }}
       SKIP_DUMPSYMS: "1" # Crash reports are disabled; dump_syms also requires ATL.
     steps:
       - name: Check configuration
         shell: pwsh
         run: |
-          if ($env:COMPILE_ONLY -ne 'true' -and (-not $env:TELEGRAM_API_ID -or -not $env:TELEGRAM_API_HASH)) { throw 'Set TELEGRAM_API_ID and TELEGRAM_API_HASH repository secrets.' }
+          if ($env:COMPILE_ONLY -ne 'true' -and (-not $env:TELEGRAM_API_ID -or -not $env:TELEGRAM_API_HASH -or -not $env:ARTIFACT_PASSWORD)) { throw 'Set TELEGRAM_API_ID and TELEGRAM_API_HASH repository secrets.' }
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -50,10 +51,28 @@ jobs:
           if /I "%COMPILE_ONLY%"=="true" (set "API_FLAGS=-D TDESKTOP_API_TEST=ON" && set "BUILD_CONFIG=Debug") else (set "API_FLAGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%" && set "BUILD_CONFIG=Release")
           call configure.bat x64 %API_FLAGS% -D CMAKE_CONFIGURATION_TYPES=%BUILD_CONFIG% -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
-          cmake --build ..\out --config %BUILD_CONFIG% --parallel 2
+          cmake --build ..\out --config %BUILD_CONFIG% --parallel 4
+      - name: Protect personal build artifact
+        if: ${{ !inputs.compile_only }}
+        shell: pwsh
+        run: |
+          $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+          if (-not (Test-Path $sevenZip)) { throw '7-Zip is not available' }
+          $inputFile = Join-Path $env:GITHUB_WORKSPACE 'TBuild\tdesktop\out\Release\Telegram.exe'
+          if (-not (Test-Path $inputFile)) { throw 'Windows executable missing' }
+          & $sevenZip a -t7z -mhe=on "-p$env:ARTIFACT_PASSWORD" "$env:RUNNER_TEMP\Yumigram-Windows.7z" $inputFile | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not protect artifact' }
       - uses: actions/upload-artifact@v4
+        if: ${{ inputs.compile_only }}
         with:
-          name: ${{ inputs.compile_only && 'Yumigram-Windows-test-debug-not-for-use' || 'Yumigram-Windows-x64' }}
-          path: TBuild/tdesktop/out/${{ inputs.compile_only && 'Debug' || 'Release' }}/Telegram.exe
+          name: Yumigram-Windows-test-debug-not-for-use
+          path: TBuild/tdesktop/out/Debug/Telegram.exe
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.compile_only }}
+        with:
+          name: Yumigram-Windows-x64-protected
+          path: ${{ runner.temp }}/Yumigram-Windows.7z
           if-no-files-found: error
           retention-days: 7
