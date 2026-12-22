@@ -232,7 +232,7 @@ void UpdateYumigramShortcutIcons() {
 	const auto programs = systemShortcutPath();
 	const auto folders = QStringList{
 		programs,
-		programs + u"Yumigram/"_q,
+		programs.isEmpty() ? QString() : programs + u"Yumigram/"_q,
 		PinnedIconsPath(),
 		QStandardPaths::writableLocation(QStandardPaths::DesktopLocation),
 	};
