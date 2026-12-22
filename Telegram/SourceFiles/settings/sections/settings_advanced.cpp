@@ -79,6 +79,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/spellchecker_common.h"
 #include "spellcheck/platform/platform_spellcheck.h"
 
+#include <QtCore/QFile>
+
 #include <ksandbox.h>
 
 namespace Settings {
@@ -664,6 +666,25 @@ void BuildSystemIntegrationSection(SectionBuilder &builder) {
 	}
 #endif // OS_MAC_STORE
 #elif defined Q_OS_WIN // Q_OS_MACOS
+	// The executable keeps the cat; this setting selects the window/tray icon.
+	const auto sakuraPath = cWorkingDir() + u"tdata/yumigram_sakura_icon"_q;
+	const auto sakuraIcon = builder.addCheckbox({
+		.id = u"advanced/yumigram_sakura_icon"_q,
+		.title = rpl::single(u"Значок окна и трея: сакура (после перезапуска)"_q),
+		.checked = QFile::exists(sakuraPath),
+		.keywords = { u"icon"_q, u"sakura"_q, u"иконка"_q },
+	});
+	if (sakuraIcon) {
+		sakuraIcon->checkedChanges() | rpl::on_next([=](bool checked) {
+			auto file = QFile(sakuraPath);
+			const auto success = checked
+				? file.open(QIODevice::WriteOnly)
+				: (!file.exists() || file.remove());
+			if (!success) {
+				sakuraIcon->setChecked(QFile::exists(sakuraPath));
+			}
+		}, sakuraIcon->lifetime());
+	}
 	using Behavior = Core::Settings::CloseBehavior;
 
 	const auto container = builder.container();

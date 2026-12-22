@@ -55,6 +55,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/mac/global_menu_mac.h"
 #endif // Q_OS_MACOS
 
+#include <QtCore/QFile>
 #include <QtCore/QMimeData>
 #include <QtGui/QWindow>
 #include <QtGui/QScreen>
@@ -147,12 +148,22 @@ const char kOptionDisableTouchbar[] = "touchbar-disabled";
 
 const QImage &Logo() {
 	static const auto result = QImage(u":/gui/art/logo_256.png"_q);
+#ifdef Q_OS_WIN
+	static const auto sakura = QImage(u":/gui/art/yumigram_sakura_256.png"_q);
+	if (QFile::exists(cWorkingDir() + u"tdata/yumigram_sakura_icon"_q)) {
+		return sakura;
+	}
+#endif // Q_OS_WIN
 	return result;
 }
 
 const QImage &LogoNoMargin() {
+#ifdef Q_OS_WIN
+	return Logo();
+#else // Q_OS_WIN
 	static const auto result = QImage(u":/gui/art/logo_256_no_margin.png"_q);
 	return result;
+#endif // Q_OS_WIN
 }
 
 void ConvertIconToBlack(QImage &image) {
