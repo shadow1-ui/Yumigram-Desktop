@@ -1,4 +1,4 @@
-name: Yumigram Windows test build
+name: Yumigram Windows build
 on:
   workflow_dispatch:
     inputs:
@@ -40,18 +40,19 @@ jobs:
           if not exist TBuild\ThirdParty mkdir TBuild\ThirdParty
       - name: Prepare dependencies
         shell: cmd
-        run: call TBuild\tdesktop\Telegram\build\prepare\win.bat skip-release silent
+        run: |
+          if /I "%COMPILE_ONLY%"=="true" (call TBuild\tdesktop\Telegram\build\prepare\win.bat skip-release silent) else (call TBuild\tdesktop\Telegram\build\prepare\win.bat silent)
       - name: Configure and build
         working-directory: TBuild/tdesktop/Telegram
         shell: cmd
         run: |
-          if /I "%COMPILE_ONLY%"=="true" (set "API_FLAGS=-D TDESKTOP_API_TEST=ON") else (set "API_FLAGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%")
-          call configure.bat x64 %API_FLAGS% -D CMAKE_CONFIGURATION_TYPES=Debug -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if /I "%COMPILE_ONLY%"=="true" (set "API_FLAGS=-D TDESKTOP_API_TEST=ON" && set "BUILD_CONFIG=Debug") else (set "API_FLAGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%" && set "BUILD_CONFIG=Release")
+          call configure.bat x64 %API_FLAGS% -D CMAKE_CONFIGURATION_TYPES=%BUILD_CONFIG% -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
-          cmake --build ..\out --config Debug --parallel 2
+          cmake --build ..\out --config %BUILD_CONFIG% --parallel 2
       - uses: actions/upload-artifact@v4
         with:
-          name: Yumigram-Windows-debug-not-for-distribution
-          path: TBuild/tdesktop/out/Debug/Telegram.exe
+          name: ${{ inputs.compile_only && 'Yumigram-Windows-test-debug-not-for-use' || 'Yumigram-Windows-x64' }}
+          path: TBuild/tdesktop/out/${{ inputs.compile_only && 'Debug' || 'Release' }}/Telegram.exe
           if-no-files-found: error
           retention-days: 7
