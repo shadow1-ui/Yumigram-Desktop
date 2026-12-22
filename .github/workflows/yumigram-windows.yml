@@ -1,0 +1,50 @@
+name: Yumigram Windows test build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 360
+    env:
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+    steps:
+      - name: Check configuration
+        shell: pwsh
+        run: |
+          if (-not $env:TELEGRAM_API_ID -or -not $env:TELEGRAM_API_HASH) { throw 'Set TELEGRAM_API_ID and TELEGRAM_API_HASH repository secrets.' }
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: TBuild/tdesktop
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          sdk: 10.0.26100.0
+          toolset: 14.44
+      - name: Prepare folders
+        shell: cmd
+        run: |
+          if not exist TBuild\Libraries mkdir TBuild\Libraries
+          if not exist TBuild\ThirdParty mkdir TBuild\ThirdParty
+      - name: Prepare dependencies
+        shell: cmd
+        run: call TBuild\tdesktop\Telegram\build\prepare\win.bat skip-release silent
+      - name: Configure and build
+        working-directory: TBuild/tdesktop/Telegram
+        shell: cmd
+        run: |
+          call configure.bat x64 -D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH% -D CMAKE_CONFIGURATION_TYPES=Debug -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if errorlevel 1 exit /b 1
+          cmake --build ..\out --config Debug --parallel 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yumigram-Windows-test
+          path: TBuild/tdesktop/out/Debug/Telegram.exe
+          if-no-files-found: error
+          retention-days: 7
