@@ -27,6 +27,14 @@ jobs:
         with:
           submodules: recursive
           path: TBuild/tdesktop
+      - name: Limit compiler worker memory
+        shell: pwsh
+        run: |
+          $path = 'TBuild/tdesktop/cmake/options_win.cmake'
+          $content = Get-Content -Raw $path
+          if (-not $content.Contains('/MP     # Enable multi process build.')) { throw 'Compiler configuration changed; review worker limit.' }
+          $content = $content.Replace('/MP     # Enable multi process build.', '/MP2    # Limit MSVC worker count for hosted runners.')
+          Set-Content -NoNewline -Path $path -Value $content
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
