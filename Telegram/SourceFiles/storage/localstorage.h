@@ -54,6 +54,7 @@ void finish();
 
 void writeSettings();
 void rewriteSettingsIfNeeded();
+void ApplyYumigramDefaultThemeIfNeeded();
 
 void writeAutoupdatePrefix(const QString &prefix);
 QString readAutoupdatePrefix();

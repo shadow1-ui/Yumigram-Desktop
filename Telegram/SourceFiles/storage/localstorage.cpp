@@ -87,6 +87,7 @@ bool _backgroundCanWrite = true;
 
 int32 _oldSettingsVersion = 0;
 bool _settingsRewriteNeeded = false;
+bool _yumigramDefaultThemePending = false;
 bool _settingsWriteAllowed = false;
 
 enum class WriteMapWhen {
@@ -350,7 +351,6 @@ void finish() {
 }
 
 void InitialLoadTheme();
-bool ApplyDefaultNightMode();
 void readLangPack();
 
 void start() {
@@ -373,7 +373,7 @@ void start() {
 		applyReadContext(std::move(context));
 
 		_settingsRewriteNeeded = true;
-		ApplyDefaultNightMode();
+		_yumigramDefaultThemePending = true;
 		return;
 	}
 	LOG(("App Info: reading settings..."));
@@ -1244,19 +1244,19 @@ void InitialLoadTheme() {
 	}
 }
 
-bool ApplyDefaultNightMode() {
-	const auto NightByDefault = true; // Yumigram uses its dark theme on first launch.
-	if (!NightByDefault
-		|| Window::Theme::IsNightMode()
+void ApplyYumigramDefaultThemeIfNeeded() {
+	if (!_yumigramDefaultThemePending) {
+		return;
+	}
+	_yumigramDefaultThemePending = false;
+	if (Window::Theme::IsNightMode()
 		|| _themeKeyDay
 		|| _themeKeyNight
 		|| _themeKeyLegacy) {
-		return false;
+		return;
 	}
-	Core::App().startSettingsAndBackground();
 	Window::Theme::ToggleNightMode();
 	Window::Theme::KeepApplied();
-	return true;
 }
 
 Window::Theme::Saved readThemeAfterSwitch() {

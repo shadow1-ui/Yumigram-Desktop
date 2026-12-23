@@ -570,6 +570,7 @@ void Application::startDomain() {
 	if (state != Storage::StartResult::IncorrectPasscodeLegacy) {
 		// In case of non-legacy passcoded app all global settings are ready.
 		startSettingsAndBackground();
+		Local::ApplyYumigramDefaultThemeIfNeeded();
 	}
 	if (state != Storage::StartResult::Success) {
 		lockByPasscode();
