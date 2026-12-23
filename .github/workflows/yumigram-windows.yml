@@ -40,10 +40,28 @@ jobs:
         run: |
           if not exist TBuild\Libraries mkdir TBuild\Libraries
           if not exist TBuild\ThirdParty mkdir TBuild\ThirdParty
+      - name: Restore prepared dependencies
+        id: dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            TBuild/Libraries
+            TBuild/ThirdParty
+          key: yumigram-win64-dependencies-v1
       - name: Prepare dependencies
+        if: steps.dependencies.outputs.cache-hit != 'true'
         shell: cmd
         run: |
           if /I "%COMPILE_ONLY%"=="true" (call TBuild\tdesktop\Telegram\build\prepare\win.bat skip-release silent) else (call TBuild\tdesktop\Telegram\build\prepare\win.bat silent)
+      - name: Cache prepared dependencies
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            TBuild/Libraries
+            TBuild/ThirdParty
+          key: yumigram-win64-dependencies-v1
       - name: Configure and build
         working-directory: TBuild/tdesktop/Telegram
         shell: cmd
@@ -51,7 +69,7 @@ jobs:
           if /I "%COMPILE_ONLY%"=="true" (set "API_FLAGS=-D TDESKTOP_API_TEST=ON" && set "BUILD_CONFIG=Debug") else (set "API_FLAGS=-D TDESKTOP_API_ID=%TELEGRAM_API_ID% -D TDESKTOP_API_HASH=%TELEGRAM_API_HASH%" && set "BUILD_CONFIG=Release")
           call configure.bat x64 %API_FLAGS% -D CMAKE_CONFIGURATION_TYPES=%BUILD_CONFIG% -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
-          cmake --build ..\out --config %BUILD_CONFIG% --parallel 4
+          cmake --build ..\out --config %BUILD_CONFIG% --parallel 2
       - name: Protect personal build artifact
         if: ${{ !inputs.compile_only }}
         shell: pwsh
