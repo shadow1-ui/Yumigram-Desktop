@@ -1249,10 +1249,13 @@ void ApplyYumigramDefaultThemeIfNeeded() {
 		return;
 	}
 	_yumigramDefaultThemePending = false;
-	if (Window::Theme::IsNightMode()
-		|| _themeKeyDay
-		|| _themeKeyNight
-		|| _themeKeyLegacy) {
+	if (_themeKeyDay || _themeKeyNight || _themeKeyLegacy) {
+		return;
+	}
+	// Keep the first-run palette dark even when Windows uses a light theme.
+	Core::App().settings().setSystemDarkModeEnabled(false);
+	Core::App().saveSettingsDelayed();
+	if (Window::Theme::IsNightMode()) {
 		return;
 	}
 	Window::Theme::ToggleNightMode();
